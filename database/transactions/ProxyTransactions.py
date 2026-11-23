@@ -1,6 +1,7 @@
 from sqlalchemy import Select, func, update
+from sqlalchemy.dialects.postgresql import insert
 
-from database.database import ProxyMessages
+from database.database import ProxyMessages, ProxyTips
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 
@@ -128,3 +129,13 @@ class ProxyTransactions(DatabaseTransactions) :
 				ProxyMessages.character_id == character_id,
 			                                                 ProxyMessages.first_message_id == ProxyMessages.message_id,
 			                                                 ProxyMessages.deleted.is_(False))) or 0
+
+	# ============================================================
+	def claim_tip(self, uid: int, guild_id: int) -> bool :
+		"""Records that the member gets the controls for character posts on this server. Returns True only the
+		first time, so the controls are sent once."""
+		with self.createsession() as session :
+			result = session.execute(insert(ProxyTips).values(uid=uid, guild_id=guild_id)
+			                         .on_conflict_do_nothing(constraint="uq_proxy_tips_uid_guild"))
+			self.commit(session)
+			return result.rowcount == 1

@@ -390,6 +390,19 @@ class Autoproxy(Base) :
 	)
 
 
+class ProxyTips(Base) :
+	"""A member who was sent the controls for character posts, after their first post on a server."""
+	__tablename__ = "proxy_tips"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	uid: Mapped[int] = mapped_column(BigInteger)
+	guild_id: Mapped[int] = mapped_column(BigInteger)
+	sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (
+		UniqueConstraint('uid', 'guild_id', name='uq_proxy_tips_uid_guild'),
+	)
+
+
 # requirements holds {stat: lowest value} a character needs to use it well. effect_met and effect_unmet describe what
 # happens when a character does or does not meet them, effect what the item always does. combat holds the numbers combat
 # will use (weapons: dice, modifier, hitmodifier; armor: hp, ap, ac, hitchance). tag_ids are the tags on its post in the

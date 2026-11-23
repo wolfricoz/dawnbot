@@ -6,6 +6,7 @@ from discord_py_utilities.messages import send_message
 
 from classes.kernel.ConfigData import ConfigData
 from classes.progression.Progression import Progression
+from classes.proxy.Editing import Editing
 from classes.proxy.Proxy import Proxy
 from classes.setup.BotSetup import BotSetup
 from database.transactions.CharacterTransactions import CharacterTransactions
@@ -15,6 +16,9 @@ from views.buttons.RoleplayChannelPrompt import prompt_view
 
 DELETE_EMOJI = "❌"
 WHO_EMOJI = "❓"
+EDIT_EMOJI = "\u270f\ufe0f"
+# The emoji variation selector, which some clients add and others leave out (✏️ against ✏).
+VARIATION = "\ufe0f"
 
 
 class ProxyListener(commands.Cog) :
@@ -38,8 +42,8 @@ class ProxyListener(commands.Cog) :
 	async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) :
 		if payload.guild_id is None or payload.member is None or payload.member.bot :
 			return
-		emoji = str(payload.emoji)
-		if emoji not in (DELETE_EMOJI, WHO_EMOJI) :
+		emoji = str(payload.emoji).replace(VARIATION, "")
+		if emoji not in (DELETE_EMOJI, WHO_EMOJI, EDIT_EMOJI.replace(VARIATION, "")) :
 			return
 		entry = ProxyTransactions().get(payload.message_id)
 		if entry is None or entry.deleted :
@@ -54,8 +58,10 @@ class ProxyListener(commands.Cog) :
 			if member.id == entry.uid or channel.permissions_for(member).manage_messages :
 				await self.delete_post(channel, payload.message_id)
 				return
-		else :
+		elif emoji == WHO_EMOJI :
 			await self.who_wrote(member, entry)
+		elif member.id == entry.uid :
+			await Editing.offer(self.bot, member, channel, payload.message_id)
 		try :
 			await message.remove_reaction(payload.emoji, member)
 		except discord.HTTPException :

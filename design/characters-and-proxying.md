@@ -47,7 +47,7 @@ Decisions made while building, beyond what is written below:
 | Short messages | A proxied message under 300 characters in a roleplay channel is **deleted and not proxied**, the same as a normal message there. |
 | New channels | A new channel triggers a "add to roleplay channels?" Yes / No prompt in `MODLOG`. Bulk creation (`/template apply`, `/archive restore`) does **not** skip it. |
 | Triggers | Prefix and suffix, unique per user per server. Autoproxy is set per channel. |
-| Proxied message controls | ❌ to delete, a context-menu action to edit, ❓ to look up the author. Moderators can delete too. |
+| Proxied message controls | ❌ to delete, ✏️ or a context-menu action to edit, ❓ to look up the author. Moderators can delete too. A member's first post on a server gets them a DM listing these controls (`proxy_tips`). |
 | Replies | A "replied to @user" line that pings, honouring the reply's ping toggle. Replying to a proxied message pings the player behind it. |
 | Avatars | Stored in a central storage guild (in `.env`). Links are refreshed when they expire. |
 | Sheet | Defined per server. Field types are short text, long text, number and multiple choice, each required or optional, with a max length. New servers get a default sheet. |

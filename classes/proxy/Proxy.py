@@ -27,6 +27,14 @@ PROXY = "proxy"
 # What the bot needs in a channel to post as characters there.
 NEEDED_PERMISSIONS = ["manage_webhooks", "manage_messages"]
 
+# Sent once per member and server, after their first post as a character.
+CONTROLS = ("You just posted as **{name}**! You can manage the posts you make as a character:\n"
+            "- React with ✏️ to edit it (or right-click it and choose Apps > Edit as character)\n"
+            "- React with ❌ to delete it\n"
+            "- React with ❓ on any character post to find out who wrote it")
+# How long the controls stay in the channel when the member's DMs are closed.
+CONTROLS_SECONDS = 120
+
 TOO_LARGE = ("Your attachments are larger than this server allows the bot to upload, so I left your message as it "
              "is. Please send smaller files.")
 
@@ -118,8 +126,25 @@ class Proxy :
 		except discord.NotFound :
 			pass
 		await Proxy._reward(bot, message, match, message_ids, in_roleplay)
+		await Proxy._controls(message, match)
 		await Proxy._after(bot, message, match)
 		return True
+
+	# ============================================================
+	@staticmethod
+	async def _controls(message: discord.Message, match: Match) -> None :
+		"""Tells a member how to edit, delete and look up character posts after their first one on the server. In
+		their DMs, or briefly in the channel when their DMs are closed. A failure here never undoes the post."""
+		try :
+			if not ProxyTransactions().claim_tip(message.author.id, message.guild.id) :
+				return
+			text = CONTROLS.format(name=match.character.name)
+			try :
+				await message.author.send(text)
+			except discord.HTTPException :
+				await message.channel.send(f"{message.author.mention} {text}", delete_after=CONTROLS_SECONDS)
+		except Exception as e :
+			logging.warning(f"Sending the character post controls to {message.author.id} failed: {e}")
 
 	# ============================================================
 	@staticmethod
