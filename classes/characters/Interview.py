@@ -10,6 +10,8 @@ A draft walks through its queue of steps:
   occupation                     when the server has occupations
   field:<id>                     one per question on the server's sheet
   stat_method, stats             how the SPECIAL stats are set, and their values
+  languages                      the languages it speaks, when the server has languages to pick
+  powers                         its abilities or magic: abilities, single spells or whole schools (PowerStep)
   gear                           starting gear from the server's catalog, when it has items the member can see
   summary                        the answers so far; from here the player changes answers or submits
 """
@@ -21,7 +23,7 @@ from classes.characters.Card import Card
 from classes.characters.Choices import Choices
 from classes.characters.Edits import Edits
 from classes.characters.ImageStorage import ImageError, ImageStorage
-from classes.characters import SheetPaste
+from classes.characters import PowerStep, SheetPaste
 from classes.combat import SheetAbilities
 from classes.characters.Sheet import INFO, LONG, Sheet
 from classes.characters.SpeciesRules import NO_CHANGES, SpeciesRules
@@ -216,6 +218,9 @@ class Interview :
 		if Interview._languages_available(guild_id) :
 			# After the stats: Intelligence decides how many languages a character picks.
 			steps.append("languages")
+		if PowerStep.available(guild_id) :
+			# After the stats: AP decides which passives fit.
+			steps.append(PowerStep.STEP)
 		if Gear.shop_items(guild_id, Access.from_dict(answers["access"])) :
 			steps.append("gear")
 		return steps + ["summary"]
@@ -267,6 +272,8 @@ class Interview :
 			return Interview._stats_prompt(draft)
 		if step == "languages" :
 			return Interview._languages_prompt(draft)
+		if step == PowerStep.STEP :
+			return PowerStep.prompt(draft)
 		if step == "gear" :
 			return Interview._gear_prompt(draft)
 		return Interview._summary(draft)
@@ -565,6 +572,8 @@ class Interview :
 		if Interview._is_new(draft) and Interview._languages_available(draft.guild_id) :
 			names = [language.name for language in Interview._chosen_languages(draft)]
 			items.append(("languages", "Languages", ", ".join(names) or "none yet (pick later with /language pick)"))
+		if Interview._is_new(draft) and (PowerStep.STEP in answers.get("queue", []) or answers.get("power_path")) :
+			items.append((PowerStep.STEP, "Abilities & magic", Interview._shorten(PowerStep.summary(draft))))
 		if Interview._is_new(draft) :
 			# Shown while the catalog has something to pick, or something was picked before it emptied.
 			basket = Interview._basket(draft)
@@ -656,6 +665,8 @@ class Interview :
 			answers["languages"] = []
 			Interview._advance(draft)
 			return Reply(Interview.prompt(draft))
+		if step == PowerStep.STEP :
+			return Interview._answer_powers(draft, text, command)
 		if command == "skip" and not step.startswith("field:") and step != "gear" :
 			return Reply("This one cannot be skipped. Type **back** to return to the previous question."
 			             if step != "summary" else "Type the number of an answer to change it, **submit**, or **cancel**.")
@@ -958,6 +969,17 @@ class Interview :
 
 	# ============================================================
 	@staticmethod
+	def _answer_powers(draft: Drafts, text: str, command: str) -> Reply :
+		"""The abilities-or-magic step stays on its question while picks are added (see PowerStep.answer)."""
+		note, done = PowerStep.answer(draft, text, command)
+		if done :
+			Interview._advance(draft)
+		else :
+			DraftTransactions().save(draft)
+		return Reply(f"{note}\n\n{Interview.prompt(draft)}" if note else Interview.prompt(draft))
+
+	# ============================================================
+	@staticmethod
 	def _answer_species(draft: Drafts, text: str) -> str | None :
 		species = Interview._pick(Interview.species_choices(draft), text, lambda option : option.name)
 		if species is None :
@@ -1172,6 +1194,8 @@ class Interview :
 			return "gear" in answers
 		if step == "languages" :
 			return "languages" in answers
+		if step == PowerStep.STEP :
+			return "power_path" in answers
 		return False
 
 	# ============================================================
@@ -1393,6 +1417,7 @@ class Interview :
 		for field_id, value in answers["fields"].items() :
 			if field_id in labels and value :
 				CharacterInfoTransactions().set_answer(character.id, int(field_id), labels[field_id], value)
+		not_learned = PowerStep.apply(draft, character)
 		not_bought += Interview._buy_starting_gear(character, basket, access, draft.uid)
 		# The occupation's starter kit, on top of the starting money (STARTER_KITS, classes/economy/Spending.py).
 		from classes.economy.Spending import grant_kit
@@ -1403,6 +1428,8 @@ class Interview :
 		DraftTransactions().delete(draft.uid)
 		text = (f"**{character.name}** was sent to the staff of {answers.get('guild_name', 'the server')} for review. "
 		        f"I'll message you when they have looked at it.")
+		if not_learned :
+			text += "\n\nNot all of your abilities or magic could be learned: " + " ".join(not_learned)
 		if not_bought :
 			text += "\n\nNot all of your starting gear could be bought: " + " ".join(not_bought)
 		return Reply(text, finished=True, outcome=CREATED, character=character)

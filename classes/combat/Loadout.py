@@ -70,14 +70,18 @@ class Loadout :
 	# ============================================================
 	@staticmethod
 	def abilities(character_id: int) -> list[dict] :
-		"""The approved (or event-granted) abilities a character knows, as the fight uses them."""
+		"""The approved (or event-granted) abilities a character knows, as the fight uses them, then the spells it
+		knows through its schools."""
+		from classes.combat.AbilityFlow import AbilityFlow
 		from database.transactions.AbilityTransactions import APPROVED, AbilityTransactions
 
-		known = []
+		known, ids = [], set()
 		for link, ability in AbilityTransactions().known(character_id) :
+			ids.add(ability.id)
 			if ability.state != APPROVED and not link.event :
 				continue
 			known.append(Loadout.ability_data(ability))
+		known += [Loadout.ability_data(spell) for spell in AbilityFlow.school_spells(character_id, ids)]
 		return known
 
 	# ============================================================

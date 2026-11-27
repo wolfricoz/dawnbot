@@ -58,6 +58,7 @@ class ConfigMapping(StrEnum) :
 	COMBAT_LETHAL = "COMBAT_LETHAL"
 	COMBAT_LEVEL_BONUS = "COMBAT_LEVEL_BONUS"
 	ABILITY_CREATION = "ABILITY_CREATION"
+	SCHOOL_LIMIT = "SCHOOL_LIMIT"
 	ABILITY_FORUM = "ABILITY_FORUM"
 
 	# === Roleplay tools ===
@@ -144,6 +145,7 @@ settings = [
 	ConfigMapping.COMBAT_LIVE_TIMER,
 	ConfigMapping.COMBAT_LETHAL,
 	ConfigMapping.ABILITY_CREATION,
+	ConfigMapping.SCHOOL_LIMIT,
 ]
 
 toggles = [
@@ -189,6 +191,7 @@ defaults = {
 	ConfigMapping.COMBAT_LETHAL      : "gm",
 	ConfigMapping.COMBAT_LEVEL_BONUS : "DISABLED",
 	ConfigMapping.ABILITY_CREATION   : "everyone",
+	ConfigMapping.SCHOOL_LIMIT       : 1,
 	ConfigMapping.TIME_FLOW          : "manual",
 	ConfigMapping.WEATHER_HOURS      : 12,
 	ConfigMapping.WEATHER_EFFECTS    : "ENABLED",
@@ -231,6 +234,7 @@ number_settings = {
 	ConfigMapping.LEGENDARY_POINTS  : (0, 50),
 	ConfigMapping.COMBAT_ASYNC_TIMER : (1, 168),
 	ConfigMapping.COMBAT_LIVE_TIMER : (1, 60),
+	ConfigMapping.SCHOOL_LIMIT      : (0, 6),
 }
 
 # Settings with a fixed set of values.
@@ -356,6 +360,7 @@ docs = {
 	ConfigMapping.COMBAT_LETHAL      : "Whether fights can kill characters: `off`, `gm` (the default; staff can start a fight as lethal) or `agreed` (lethal fights need every player to accept when they join).",
 	ConfigMapping.COMBAT_LEVEL_BONUS : "Whether characters get +1 to hit at levels 4, 8, 12 and 16 (default off).",
 	ConfigMapping.ABILITY_CREATION   : "Who can create abilities, spells and magic schools: `everyone` (the default), `staff` (Manage Messages) or `off`.",
+	ConfigMapping.SCHOOL_LIMIT       : "How many whole magic schools a spellcaster on the school path can take (default 1; 0 turns the school path off). It knows every approved active spell of its schools instead of picking spells one by one.",
 	ConfigMapping.ABILITY_FORUM      : "Optional: the forum where approved abilities are posted. Tags on an ability's post can restrict who may learn it; see /tagrule.",
 
 	# == roleplay tools ==

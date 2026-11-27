@@ -135,11 +135,15 @@ def overflow(known: list[tuple]) -> int :
 
 
 # ============================================================
-def check_learn(known: list[tuple], kind: str, tier: str, legendary: bool, passive: bool = False) -> str | None :
+def check_learn(known: list[tuple], kind: str, tier: str, legendary: bool, passive: bool = False,
+                schools: list[str] | None = None) -> str | None :
 	"""Why a character can't learn another ability, or None. known holds (kind, tier, event) or (kind, tier, event,
-	passive) for what it knows; event abilities don't count. Spellcasters and ability users can't mix, a passive
-	ability takes two of the three ability slots, a spell passive one spell slot, and legendary characters get one
-	extra slot."""
+	passive) for what it knows; event abilities don't count. schools names the schools it took as a whole (not event
+	ones): the school path learns nothing one by one. Spellcasters and ability users can't mix, a passive ability takes
+	two of the three ability slots, a spell passive one spell slot, and legendary characters get one extra slot."""
+	if schools :
+		return (f"This character casts from whole schools ({', '.join(schools)}), so it can't learn single spells or "
+		        f"abilities. A GM can still grant one as an event.")
 	counted = [(entry[0], entry[1], len(entry) > 3 and bool(entry[3])) for entry in known if not entry[2]]
 	if kind == SPELL and any(known_kind == ABILITY for known_kind, _, _ in counted) :
 		return "A character with abilities can't learn spells (unless an event grants them)."
@@ -155,6 +159,23 @@ def check_learn(known: list[tuple], kind: str, tier: str, legendary: bool, passi
 		return (f"A character has {ABILITY_SLOTS} ability slots (an active ability takes 1, a passive "
 		        f"{PASSIVE_SLOTS}) and at most {ABILITY_STRONG_SLOTS} Strong"
 		        f"{' (plus one slot for legendary characters)' if legendary else ''}.")
+	return None
+
+
+# ============================================================
+def check_school(known: list[tuple], taken: list[str], name: str, limit: int) -> str | None :
+	"""Why a character can't take a whole school, or None. known is as for check_learn, taken names the schools it
+	already took (not event ones) and limit is SCHOOL_LIMIT. The school path replaces picking spells or abilities, so
+	a character that learned any (not event ones) can't take it."""
+	if limit <= 0 :
+		return "This server doesn't use the school path; spellcasters pick their spells one by one."
+	if name.lower() in [other.lower() for other in taken] :
+		return f"This character already casts from {name}."
+	if any(not entry[2] for entry in known) :
+		return ("A character that learned spells or abilities one by one can't take a whole school. Forget them first "
+		        "(/ability forget).")
+	if len(taken) >= limit :
+		return f"A character can take at most {limit} school{'s' if limit != 1 else ''}."
 	return None
 
 

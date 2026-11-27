@@ -3,7 +3,8 @@
 Every control stands for something the player could also type, so the interviews only ever see text (see
 Interview.answer and SpeciesInterview.answer): a button is a command such as `back` or `submit`, a menu option the
 number or name of what it picks. Menus carry ids rather than numbers where the list can change between sending and
-pressing (species, occupations, gear), and turn them into what the player would type at the moment of pressing.
+pressing (species, occupations, gear, abilities and schools), and turn them into what the player would type at the
+moment of pressing.
 
 This module holds no Discord code; views/buttons/InterviewControls.py turns it into a message's components.
 """
@@ -20,7 +21,7 @@ PRIMARY, SECONDARY, SUCCESS, DANGER = "primary", "secondary", "success", "danger
 
 # What pressing each button types.
 TYPED = {"back" : "back", "skip" : "skip", "keep" : "skip", "cancel" : "cancel", "submit" : "submit", "buy" : "buy",
-         "roll" : "roll", "done" : "done", "template" : "template"}
+         "roll" : "roll", "done" : "done", "template" : "template", "path" : "path"}
 
 # The menu value that starts a new species from the species step.
 NEW_SPECIES_VALUE = "+new"
@@ -126,6 +127,8 @@ def _character_controls(draft) -> Controls :
 	elif step == "gear" :
 		controls.menus += _gear_menus(draft)
 		controls.buttons.append(Button("done", "Done", SUCCESS))
+	elif step == "powers" :
+		_power_controls(draft, controls)
 	elif step == "summary" :
 		items = Interview._summary_items(draft)
 		controls.menus += _summary_menus([label for _, label, _ in items], [value for _, _, value in items])
@@ -154,6 +157,9 @@ def _skippable(draft) -> bool :
 		return sheet_field is None or not sheet_field.required
 	if step == "occupation" :
 		return not any(choice.locked is None for choice in Interview._occupation_choices(draft))
+	if step == "powers" :
+		# Once a path is picked, Done moves on and Change path goes back to the choice.
+		return not draft.answers.get("power_path") or draft.answers.get("power_path") == "none"
 	return False
 
 
@@ -237,6 +243,33 @@ def _gear_menus(draft) -> list[Menu] :
 
 
 # ============================================================
+def _power_controls(draft, controls: Controls) -> None :
+	"""The path buttons, or once a path is picked: add and take out menus, Done and Change path."""
+	from classes.characters import PowerStep
+
+	chosen_path = PowerStep.path(draft)
+	if chosen_path not in (PowerStep.ABILITIES, PowerStep.SPELLS, PowerStep.SCHOOLS) :
+		described = {PowerStep.ABILITIES : ("Abilities", "Physical techniques in your ability slots"),
+		             PowerStep.SPELLS    : ("Spells", "Pick spells one by one"),
+		             PowerStep.SCHOOLS   : ("Schools", "Take whole schools and know all their spells")}
+		controls.menus.append(Menu("pick", "Pick a path", [Option(described[each][0], each, described[each][1])
+		                                                   for each in PowerStep.paths(draft.guild_id)]))
+		return
+	picked = PowerStep.chosen(draft)
+	taken = {item.id for item in picked}
+	add = [Option(clip(item.name), f"#{item.id}", clip(PowerStep.label(item)))
+	       for item in PowerStep.options(draft) if item.id not in taken]
+	noun = "school" if chosen_path == PowerStep.SCHOOLS else chosen_path[:-1]
+	if add :
+		more = f" (first {MENU_LIMIT}; type a name for others)" if len(add) > MENU_LIMIT else ""
+		controls.menus.append(Menu("add", clip(f"Add a {noun}{more}", 150), add[:MENU_LIMIT]))
+	if picked :
+		controls.menus.append(Menu("remove", f"Take out a {noun}",
+		                           [Option(clip(item.name), f"#{item.id}") for item in picked[:MENU_LIMIT]]))
+	controls.buttons += [Button("done", "Done", SUCCESS), Button("path", "Change path")]
+
+
+# ============================================================
 def _summary_menus(labels: list[str], values: list[str]) -> list[Menu] :
 	"""Change an answer: the summary's numbered items, over as many menus as they need (one row is kept for the
 	buttons)."""
@@ -277,6 +310,14 @@ def _typed(draft, menu: str, value: str) -> str | None :
 			item = next((item for item in Interview._basket(draft) if item.id == item_id), None)
 			return f"remove {item.name}" if item else None
 		return f"remove {number}"
+	if step == "powers" :
+		from classes.characters import PowerStep
+
+		items = PowerStep.chosen(draft) if menu == "remove" else PowerStep.options(draft)
+		number = next((str(number) for number, item in enumerate(items, start=1) if item.id == item_id), None)
+		if number is None :
+			return None
+		return f"remove {number}" if menu == "remove" else number
 	return None
 
 

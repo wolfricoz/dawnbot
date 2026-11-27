@@ -127,6 +127,9 @@ Whether fights can kill characters: `off`, `gm` (the default; staff can start a 
 
 ### ABILITY_CREATION
 Who can create abilities, spells and magic schools: `everyone` (the default), `staff` (Manage Messages) or `off`.
+
+### SCHOOL_LIMIT
+How many whole magic schools a spellcaster on the school path can take (default 1; 0 turns the school path off). It knows every approved active spell of its schools instead of picking spells one by one.
 <h2>Toggles</h2>
 
 ### PROXY_OUTSIDE_RP

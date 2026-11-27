@@ -23,6 +23,11 @@ ACTION_LABELS = {ATTACK : "Attack", AIMED : "Aimed attack (-4 to hit, +1 die, ig
                  REVIVE : f"Revive a downed ally ({AP_REVIVE} AP)", ITEM : f"Use an item ({Items.AP_ITEM} AP)",
                  FLEE : "Flee (uses all AP)",
                  OTHER : "Something else (the GM settles it; uses all AP)"}
+# A select menu holds 25 options; with more abilities the menu shows pages of PAGE_SIZE and two options to turn them.
+MENU_LIMIT = 25
+PAGE_SIZE = 23
+PREVIOUS_PAGE = "page:previous"
+NEXT_PAGE = "page:next"
 
 
 class PanelSelect(discord.ui.Select) :
@@ -61,6 +66,8 @@ class ActionPanel(discord.ui.View) :
 		self.targets: list[int] = []
 		self.weapon_key: str | None = None
 		self.ability_id: str | None = None
+		# Which page of abilities the menu shows, when there are more than a menu holds (a whole school of spells).
+		self.ability_page = 0
 		self.item_key: str | None = None
 
 	# ============================================================
@@ -115,6 +122,24 @@ class ActionPanel(discord.ui.View) :
 		                             default=target.id in self.targets) for target in targets]
 
 	# ============================================================
+	def _ability_page(self, abilities: list[dict]) -> tuple[list[dict], list[discord.SelectOption]] :
+		"""The abilities the menu shows now, and the options that turn its pages (a menu holds 25 options)."""
+		if len(abilities) <= MENU_LIMIT :
+			self.ability_page = 0
+			return abilities, []
+		pages = -(-len(abilities) // PAGE_SIZE)
+		self.ability_page = max(0, min(self.ability_page, pages - 1))
+		shown = abilities[self.ability_page * PAGE_SIZE : (self.ability_page + 1) * PAGE_SIZE]
+		turns = []
+		if self.ability_page > 0 :
+			turns.append(discord.SelectOption(label=f"◀ Previous abilities (page {self.ability_page} of {pages})",
+			                                  value=PREVIOUS_PAGE))
+		if self.ability_page < pages - 1 :
+			turns.append(discord.SelectOption(label=f"More abilities ▶ (page {self.ability_page + 2} of {pages})",
+			                                  value=NEXT_PAGE))
+		return shown, turns
+
+	# ============================================================
 	def _detail(self, fight: Fight, engine: Engine, combatant: Combatant) -> str :
 		if self.action in (ATTACK, AIMED) :
 			enemies = fight.enemies(combatant)
@@ -137,10 +162,9 @@ class ActionPanel(discord.ui.View) :
 			chosen = combatant.weapon(self.weapon_key)
 			return f"Costs {engine.attack_cost(combatant, chosen, self.action == AIMED)} AP." if chosen else ""
 		if self.action == ABILITY :
-			abilities = combatant.abilities
+			abilities, options = self._ability_page(combatant.abilities)
 			if self.ability_id not in [str(ability["id"]) for ability in abilities] :
 				self.ability_id = str(abilities[0]["id"])
-			options = []
 			for ability in abilities :
 				left = engine.ability_uses_left(combatant, ability)
 				uses = "∞" if left is None else f"{left} left"
@@ -149,6 +173,7 @@ class ActionPanel(discord.ui.View) :
 				options.append(discord.SelectOption(label=f"{ability['name']} · {engine.ability_ap(ability)} AP "
 				                                          f"· {uses}"[:100], value=str(ability["id"]),
 				                                    default=str(ability["id"]) == self.ability_id))
+			options = [option for option in options if option.value != NEXT_PAGE] + 			          [option for option in options if option.value == NEXT_PAGE]
 			self.add_item(PanelSelect("ability", options, "Ability", row=2))
 			ability = combatant.ability(self.ability_id)
 			if engine.ability_aim(ability) == Effects.SELF :
@@ -201,7 +226,12 @@ class ActionPanel(discord.ui.View) :
 		elif key == "weapon" :
 			self.weapon_key = values[0]
 		elif key == "ability" :
-			self.ability_id = values[0]
+			if values[0] in (PREVIOUS_PAGE, NEXT_PAGE) :
+				# The new page picks its first ability when it is drawn.
+				self.ability_page += 1 if values[0] == NEXT_PAGE else -1
+				self.ability_id = None
+			else :
+				self.ability_id = values[0]
 			self.targets = []
 		elif key == "item" :
 			self.item_key = values[0]

@@ -1,5 +1,6 @@
 """Abilities and magic schools outside fights: creating them, staff review, the post in the ability forum, the
-standard schools, and learning and forgetting abilities."""
+standard schools, learning and forgetting abilities, and the school path (a spellcaster that takes whole schools and
+knows every approved active spell in them instead of picking spells one by one)."""
 import logging
 
 import discord
@@ -52,6 +53,40 @@ class AbilityFlow :
 	def schools(guild_id: int, approved_only: bool = True) -> list[MagicSchools] :
 		AbilityFlow.ensure_schools(guild_id)
 		return AbilityTransactions().schools(guild_id, [APPROVED] if approved_only else None)
+
+	# ============================================================
+	@staticmethod
+	def school_limit(guild_id: int) -> int :
+		"""How many whole schools a character can take (SCHOOL_LIMIT); 0 means the school path is off."""
+		value = ConfigData().get_int(guild_id, ConfigMapping.SCHOOL_LIMIT)
+		return int(value) if value is not None else 1
+
+	# ============================================================
+	@staticmethod
+	def taken_schools(character_id: int, include_event: bool = True) -> list[MagicSchools] :
+		"""The schools a character casts from as a whole (without GM-granted ones when include_event is False)."""
+		return [school for link, school in AbilityTransactions().character_schools(character_id)
+		        if include_event or not link.event]
+
+	# ============================================================
+	@staticmethod
+	def school_spells(character_id: int, known_ids: set[int] | None = None) -> list[Abilities] :
+		"""The spells a character knows through its schools, leaving out the ones in known_ids (learned another way).
+		Only approved schools count."""
+		schools = [school.id for school in AbilityFlow.taken_schools(character_id) if school.state == APPROVED]
+		return [spell for spell in AbilityTransactions().school_spells(schools) if spell.id not in (known_ids or set())]
+
+	# ============================================================
+	@staticmethod
+	def school_problem(character: Characters, school: MagicSchools) -> str | None :
+		"""Why the character can't take the whole school, or None."""
+		if school.guild_id != character.guild_id :
+			return "That school is not from this server."
+		if school.state != APPROVED :
+			return f"{school.name} has not been approved yet."
+		known = [(ability.kind, ability.tier, link.event) for link, ability in AbilityTransactions().known(character.id)]
+		taken = [other.name for other in AbilityFlow.taken_schools(character.id, include_event=False)]
+		return AbilityRules.check_school(known, taken, school.name, AbilityFlow.school_limit(character.guild_id))
 
 	# == abilities ==
 
@@ -186,9 +221,12 @@ class AbilityFlow :
 		known = AbilityTransactions().known(character.id)
 		if any(other.id == ability.id for _, other in known) :
 			return f"{character.name} already knows {ability.name}."
+		if any(spell.id == ability.id for spell in AbilityFlow.school_spells(character.id)) :
+			return f"{character.name} already knows {ability.name} through its school."
+		schools = [school.name for school in AbilityFlow.taken_schools(character.id, include_event=False)]
 		problem = AbilityRules.check_learn([(other.kind, other.tier, link.event, other.activation == PASSIVE)
 		                                    for link, other in known], ability.kind, ability.tier,
-		                                   bool(character.legendary), ability.activation == PASSIVE)
+		                                   bool(character.legendary), ability.activation == PASSIVE, schools)
 		if problem :
 			return problem
 		return AbilityFlow.ap_problem(character, ability, [other for _, other in known])

@@ -119,12 +119,17 @@ class Card :
 	# ============================================================
 	@staticmethod
 	def abilities_text(character: Characters) -> str :
-		"""The abilities the character knows, one per line, like `Firebolt (Weak spell)` or `Iron Skin (Normal
-		passive)`."""
-		from database.transactions.AbilityTransactions import AbilityTransactions
+		"""The schools the character casts from as a whole, like `School: Elementalism (12 spells)`, then the
+		abilities it knows one per line, like `Firebolt (Weak spell)` or `Iron Skin (Normal passive)`."""
+		from database.transactions.AbilityTransactions import APPROVED, AbilityTransactions
 
 		lines = []
-		for link, ability in AbilityTransactions().known(character.id) :
+		transactions = AbilityTransactions()
+		for link, school in transactions.character_schools(character.id) :
+			count = len(transactions.school_spells([school.id])) if school.state == APPROVED else 0
+			note = " · event" if link.event else ("" if school.state == APPROVED else f" · school {school.state}")
+			lines.append(f"School: {school.name} ({count} spell{'s' if count != 1 else ''}{note})")
+		for link, ability in transactions.known(character.id) :
 			note = " · event" if link.event else ("" if ability.state == "approved" else " · blank" if ability.state == "draft" else f" · {ability.state}")
 			kind = "passive" if ability.activation == "passive" else ability.kind
 			lines.append(f"{ability.name} ({ability.tier.capitalize()} {kind}{note})")

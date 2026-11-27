@@ -142,6 +142,7 @@ def approve(design: EnchantDesigns, reviewer_uid: int) -> tuple[GearItems | None
 # ============================================================
 def spellcaster(character_id: int) -> bool :
 	from classes.combat.Abilities import SPELL
+	from classes.combat.AbilityFlow import AbilityFlow
 	from database.transactions.AbilityTransactions import AbilityTransactions
 
-	return any(ability.kind == SPELL for _, ability in AbilityTransactions().known(character_id))
+	return any(ability.kind == SPELL for _, ability in AbilityTransactions().known(character_id)) 		or bool(AbilityFlow.taken_schools(character_id))

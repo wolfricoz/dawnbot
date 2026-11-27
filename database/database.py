@@ -765,6 +765,23 @@ class CharacterAbilities(Base) :
 	)
 
 
+# A character on the school path knows every approved active spell of its schools instead of picking spells one by
+# one. event schools were granted by a GM and don't count toward SCHOOL_LIMIT.
+class CharacterSchools(Base) :
+	"""A magic school a character casts from as a whole."""
+	__tablename__ = "character_schools"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	character_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+	school_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("magic_schools.id", ondelete="CASCADE"))
+	event: Mapped[bool] = mapped_column(Boolean, default=False)
+	granted_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (
+		UniqueConstraint('character_id', 'school_id', name='uq_character_school'),
+	)
+
+
 # ============================================================
 # Checks and roll tables
 # ============================================================

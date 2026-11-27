@@ -1,6 +1,6 @@
 from sqlalchemy import Select, func
 
-from database.database import Abilities, CharacterAbilities, MagicSchools
+from database.database import Abilities, CharacterAbilities, CharacterSchools, MagicSchools
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 DRAFT = "draft"
@@ -17,7 +17,7 @@ SCHOOL_FIELDS = ["name", "description", "casting_stat", "state", "standard", "re
 
 
 class AbilityTransactions(DatabaseTransactions) :
-	"""Abilities, the abilities characters know, and magic schools."""
+	"""Abilities, the abilities characters know, magic schools and the schools characters cast from."""
 
 	# == abilities ==
 
@@ -184,3 +184,51 @@ class AbilityTransactions(DatabaseTransactions) :
 			session.delete(record)
 			self.commit(session)
 			return True
+
+	# == schools characters cast from ==
+
+	# ============================================================
+	def character_schools(self, character_id: int) -> list[tuple[CharacterSchools, MagicSchools]] :
+		"""The schools a character casts from as a whole, in the order it took them."""
+		with self.createsession() as session :
+			rows = session.execute(Select(CharacterSchools, MagicSchools)
+			                       .join(MagicSchools, MagicSchools.id == CharacterSchools.school_id)
+			                       .where(CharacterSchools.character_id == character_id)
+			                       .order_by(CharacterSchools.id)).all()
+			return [(row[0], row[1]) for row in rows]
+
+	# ============================================================
+	def take_school(self, character_id: int, school_id: int, event: bool = False,
+	                granted_by: int | None = None) -> CharacterSchools | None :
+		with self.createsession() as session :
+			existing = session.scalar(Select(CharacterSchools).where(CharacterSchools.character_id == character_id,
+			                                                         CharacterSchools.school_id == school_id))
+			if existing is not None :
+				return None
+			record = CharacterSchools(character_id=character_id, school_id=school_id, event=event,
+			                          granted_by=granted_by)
+			session.add(record)
+			self.commit(session)
+			return record if record.id is not None else None
+
+	# ============================================================
+	def leave_school(self, character_id: int, school_id: int) -> bool :
+		with self.createsession() as session :
+			record = session.scalar(Select(CharacterSchools).where(CharacterSchools.character_id == character_id,
+			                                                       CharacterSchools.school_id == school_id))
+			if record is None :
+				return False
+			session.delete(record)
+			self.commit(session)
+			return True
+
+	# ============================================================
+	def school_spells(self, school_ids: list[int]) -> list[Abilities] :
+		"""The approved active spells of the schools: what the school path knows. Passive spells are left out, since
+		every passive takes AP and a whole school of them would stack."""
+		if not school_ids :
+			return []
+		with self.createsession() as session :
+			query = Select(Abilities).where(Abilities.school_id.in_(school_ids), Abilities.kind == "spell",
+			                                Abilities.state == APPROVED, Abilities.activation != PASSIVE)
+			return list(session.scalars(query.order_by(func.lower(Abilities.name))).all())
