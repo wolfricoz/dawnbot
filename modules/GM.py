@@ -1,5 +1,5 @@
-"""Game master tools: giving and taking characters' gear, currency, abilities and legendary status. GMs are staff
-(Manage Messages)."""
+"""Game master tools: giving and taking characters' gear, currency, abilities, whole magic schools and legendary
+status. GMs are staff (Manage Messages)."""
 import logging
 
 import discord
@@ -8,6 +8,7 @@ from discord.app_commands import Choice
 from discord.ext import commands
 
 from classes.characters.Death import Death
+from classes.combat.AbilityFlow import AbilityFlow
 from classes.combat.Legendary import Legendary
 from classes.kernel.ConfigData import ConfigData
 from classes.combat.Proficiency import Proficiency
@@ -31,6 +32,7 @@ class GM(commands.GroupCog, name="GM", group_name="gm") :
 	gear = app_commands.Group(name="gear", description="Give or take characters' gear")
 	currency = app_commands.Group(name="currency", description="Give or take characters' currency")
 	ability = app_commands.Group(name="ability", description="Grant or take characters' abilities")
+	school = app_commands.Group(name="school", description="Grant or take characters' whole magic schools")
 	legendary = app_commands.Group(name="legendary", description="Grant or take characters' legendary status")
 
 	def __init__(self, bot: commands.Bot) :
@@ -392,6 +394,80 @@ class GM(commands.GroupCog, name="GM", group_name="gm") :
 		if found is None or not AbilityTransactions().forget(record.id, found.id) :
 			return await interaction.followup.send(f"{record.name} doesn't know {ability}.", ephemeral=True)
 		await interaction.followup.send(f"{record.name} no longer knows **{found.name}**.", ephemeral=True)
+		await refresh_post(self.bot, record.id)
+
+	# == schools ==
+
+	# ============================================================
+	async def _all_schools(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+		return [Choice(name=school.name[:100], value=school.name[:100])
+		        for school in AbilityFlow.schools(interaction.guild_id, approved_only=False)
+		        if current.lower() in school.name.lower()][:25]
+
+	# ============================================================
+	async def _taken_schools(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+		member, name = interaction.namespace.member, interaction.namespace.character
+		if member is None or not name :
+			return []
+		character = CharacterTransactions().get(member.id, interaction.guild_id, name)
+		if character is None :
+			return []
+		return [Choice(name=school.name[:100], value=school.name[:100])
+		        for school in AbilityFlow.taken_schools(character.id)
+		        if current.lower() in school.name.lower()][:25]
+
+	# ============================================================
+	@school.command(name="grant")
+	@app_commands.checks.has_permissions(manage_messages=True)
+	@app_commands.autocomplete(character=_characters, school=_all_schools)
+	async def school_grant(self, interaction: discord.Interaction, member: discord.Member, character: str,
+	                       school: str) :
+		"""
+		Grants a member's character a whole magic school as an event reward: it knows every approved active spell of
+		the school, including spells approved later. Event schools skip `SCHOOL_LIMIT`, work even if the school hasn't
+		been approved, and don't stop the character from learning single spells or abilities.
+
+		**Permissions:**
+		- `Manage Messages`
+		"""
+		await interaction.response.defer(ephemeral=True)
+		record = await self._character(interaction, member, character)
+		if record is None :
+			return
+		found = AbilityTransactions().find_school(interaction.guild_id, school)
+		if found is None :
+			return await interaction.followup.send(f"There is no school called {school}.", ephemeral=True)
+		if AbilityTransactions().take_school(record.id, found.id, event=True, granted_by=interaction.user.id) is None :
+			return await interaction.followup.send(f"{record.name} already casts from {found.name}.", ephemeral=True)
+		logging.info(f"GM {interaction.user.name} granted school {found.id} to character {record.id} in "
+		             f"{interaction.guild.name}")
+		count = len(AbilityTransactions().school_spells([found.id]))
+		await interaction.followup.send(f"{record.name} now casts from **{found.name}** (event) and knows its {count} "
+		                                f"approved spell{'s' if count != 1 else ''}.", ephemeral=True)
+		await refresh_post(self.bot, record.id)
+
+	# ============================================================
+	@school.command(name="take")
+	@app_commands.checks.has_permissions(manage_messages=True)
+	@app_commands.autocomplete(character=_characters, school=_taken_schools)
+	async def school_take(self, interaction: discord.Interaction, member: discord.Member, character: str,
+	                      school: str) :
+		"""
+		Takes a whole school away from a member's character, event or not, with all of that school's spells.
+
+		**Permissions:**
+		- `Manage Messages`
+		"""
+		await interaction.response.defer(ephemeral=True)
+		record = await self._character(interaction, member, character)
+		if record is None :
+			return
+		found = AbilityTransactions().find_school(interaction.guild_id, school)
+		if found is None or not AbilityTransactions().leave_school(record.id, found.id) :
+			return await interaction.followup.send(f"{record.name} doesn't cast from {school}.", ephemeral=True)
+		logging.info(f"GM {interaction.user.name} took school {found.id} from character {record.id} in "
+		             f"{interaction.guild.name}")
+		await interaction.followup.send(f"{record.name} no longer casts from **{found.name}**.", ephemeral=True)
 		await refresh_post(self.bot, record.id)
 
 	# == legendary ==

@@ -126,7 +126,7 @@ class Card :
 		lines = []
 		transactions = AbilityTransactions()
 		for link, school in transactions.character_schools(character.id) :
-			count = len(transactions.school_spells([school.id])) if school.state == APPROVED else 0
+			count = len(transactions.school_spells([school.id])) if school.state == APPROVED or link.event else 0
 			note = " · event" if link.event else ("" if school.state == APPROVED else f" · school {school.state}")
 			lines.append(f"School: {school.name} ({count} spell{'s' if count != 1 else ''}{note})")
 		for link, ability in transactions.known(character.id) :

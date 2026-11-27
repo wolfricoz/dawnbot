@@ -210,6 +210,18 @@ class TestSchoolRules(DatabaseTestCase) :
 		AbilityTransactions().learn(self.character.id, self.spark.id, event=True, granted_by=USER_ID)
 		self.assertIsNone(AbilityFlow.school_problem(self.character, self.school))
 
+	def test_gm_granted_schools(self) :
+		"""/gm school grant: an event school skips the limit and counts even before the school is approved."""
+		AbilityTransactions().take_school(self.character.id, self.school.id)
+		hexes = AbilityTransactions().add_school(GUILD_ID, "Hexes", casting_stat="charisma", state=PENDING)
+		make("Curse", hexes)
+		self.assertIn("at most 1", AbilityFlow.school_problem(self.character, AbilityFlow.schools(GUILD_ID)[1]))
+		AbilityTransactions().take_school(self.character.id, hexes.id, event=True, granted_by=USER_ID)
+		self.assertEqual(sorted(spell.name for spell in AbilityFlow.school_spells(self.character.id)),
+		                 ["Curse", "Spark"])
+		self.assertTrue(spellcaster(self.character.id))
+		self.assertIn("School: Hexes (1 spell · event)", Card.abilities_text(self.character))
+
 	def test_taking_a_school_needs_no_single_picks(self) :
 		AbilityTransactions().learn(self.character.id, self.spark.id)
 		self.assertIn("Forget them first", AbilityFlow.school_problem(self.character, self.school))

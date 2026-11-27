@@ -9,8 +9,8 @@ nav_order: 22
 <h6>version: 1.0: Restructure</h6>
 <h6>Documentation automatically generated from docstrings.</h6>
 
-Game master tools: giving and taking characters' gear, currency, abilities and legendary status. GMs are staff
-(Manage Messages).
+Game master tools: giving and taking characters' gear, currency, abilities, whole magic schools and legendary
+status. GMs are staff (Manage Messages).
 
 
 ### `gear grant`
@@ -149,6 +149,30 @@ Game master tools: giving and taking characters' gear, currency, abilities and l
 **Usage:** `/gm ability take <member> <character> <ability>`
 
 > Takes an ability away from a member's character, event or not.
+>
+> **Permissions:**
+> - `Manage Messages`
+
+---
+
+### `school grant`
+
+**Usage:** `/gm school grant <member> <character> <school>`
+
+> Grants a member's character a whole magic school as an event reward: it knows every approved active spell of
+> the school, including spells approved later. Event schools skip `SCHOOL_LIMIT`, work even if the school hasn't
+> been approved, and don't stop the character from learning single spells or abilities.
+>
+> **Permissions:**
+> - `Manage Messages`
+
+---
+
+### `school take`
+
+**Usage:** `/gm school take <member> <character> <school>`
+
+> Takes a whole school away from a member's character, event or not, with all of that school's spells.
 >
 > **Permissions:**
 > - `Manage Messages`

@@ -72,8 +72,9 @@ class AbilityFlow :
 	@staticmethod
 	def school_spells(character_id: int, known_ids: set[int] | None = None) -> list[Abilities] :
 		"""The spells a character knows through its schools, leaving out the ones in known_ids (learned another way).
-		Only approved schools count."""
-		schools = [school.id for school in AbilityFlow.taken_schools(character_id) if school.state == APPROVED]
+		Only approved schools count, besides ones a GM granted as an event."""
+		schools = [school.id for link, school in AbilityTransactions().character_schools(character_id)
+		           if school.state == APPROVED or link.event]
 		return [spell for spell in AbilityTransactions().school_spells(schools) if spell.id not in (known_ids or set())]
 
 	# ============================================================

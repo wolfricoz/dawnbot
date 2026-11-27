@@ -63,7 +63,8 @@ Magic schools that spells belong to.
 **Usage:** `/school leave <character> <school>`
 
 > Takes your character off a school it took, with all of that school's spells. Once it has no schools left it
-> can learn spells or abilities one by one again. Schools granted by an event can only be taken away by a GM.
+> can learn spells or abilities one by one again. Schools granted by an event can only be taken away by a GM
+> (/gm school take).
 
 ---
 
