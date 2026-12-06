@@ -6,7 +6,7 @@ import discord
 from discord_py_utilities.messages import send_message
 
 from classes.characters.ImageStorage import ImageStorage
-from classes.characters.Special import Special
+from classes.characters.Special import STATS, Special
 from classes.kernel.ConfigData import ConfigData
 from classes.progression.Progression import Progression
 from classes.proxy.Compose import Compose
@@ -257,6 +257,15 @@ class Proxy :
 
 	# ============================================================
 	@staticmethod
+	def level_text(character: Characters) -> str :
+		"""The level-up announcement, with the stats as they are now so the player can choose where the points go."""
+		points = character.unspent_points
+		stats = " · ".join(f"{stat.capitalize()} {getattr(character, stat)}" for stat in STATS)
+		return (f"**{character.name}** (<@{character.uid}>) reached level {character.level}! They have {points} unspent "
+		        f"SPECIAL point{'s' if points != 1 else ''}; spend them with `/character spend`.\n-# SPECIAL now: {stats}")
+
+	# ============================================================
+	@staticmethod
 	async def announce_character_level(bot: discord.Client, character: Characters, gained: int) -> None :
 		"""Announces a character's new level and refreshes its post, which shows the level."""
 		from classes.characters.ForumPost import ForumPost
@@ -264,10 +273,7 @@ class Proxy :
 		guild = bot.get_guild(character.guild_id)
 		if guild is None :
 			return
-		points = character.unspent_points
 		channel = await ConfigData().get_channel(guild, ConfigMapping.ANNOUNCEMENT, optional=True)
 		if channel is not None :
-			await send_message(channel, f"**{character.name}** (<@{character.uid}>) reached level {character.level}! "
-			                            f"They have {points} unspent SPECIAL point{'s' if points != 1 else ''}; spend "
-			                            f"them with `/character spend`.", error_mode="ignore")
+			await send_message(channel, Proxy.level_text(character), error_mode="ignore")
 		await ForumPost.sync(bot, character)

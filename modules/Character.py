@@ -5,7 +5,7 @@ from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext import commands
 
-from classes.characters.Card import Card, STATE_LABELS
+from classes.characters.Card import Card, STATE_LABELS, chunk_text
 from classes.combat import SheetAbilities
 from classes.characters.CharacterFlow import CharacterFlow
 from classes.characters.Edits import APPLIED, Edits, REVIEW
@@ -14,6 +14,7 @@ from classes.characters.GlobalCharacters import GlobalCharacters
 from classes.characters.ImageStorage import ImageStorage
 from classes.characters.Interview import CREATE, EDIT, IMPORT, RESPEC
 from classes.characters.Retirement import Retirement
+from classes.characters.Roster import Roster
 from classes.characters.Special import STATS, Special
 from classes.combat import Rules
 from classes.combat.AutoComplete import AutoComplete
@@ -31,6 +32,8 @@ from views.buttons.Confirm import ask
 
 # How many extra fields of their own a player can add to one character.
 MAX_EXTRA_FIELDS = 25
+# /character roster sends at most this many messages of about 4000 characters.
+ROSTER_MESSAGES = 5
 
 
 @app_commands.guild_only()
@@ -118,26 +121,42 @@ class Character(commands.GroupCog, name="Character", group_name="character") :
 		await CharacterFlow.begin(interaction, RESPEC, character)
 
 	# ============================================================
+	async def _stat_choices(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+		"""The seven stats with the character's value and cap, so the player sees what they are spending on."""
+		character = CharacterTransactions().get(interaction.user.id, interaction.guild_id,
+		                                        str(getattr(interaction.namespace, "name", "") or ""))
+		if character is None :
+			return [Choice(name=stat.capitalize(), value=stat) for stat in STATS
+			        if current.lower() in stat]
+		points = character.unspent_points
+		left = f" · {points} point{'s' if points != 1 else ''} to spend"
+		return [Choice(name=f"{line}{left}"[:100], value=stat)
+		        for stat, line in zip(STATS, Special.spend_lines(character)) if current.lower() in stat]
+
+	# ============================================================
 	@app_commands.command(name="spend", description="Spends a character's unspent SPECIAL points on a stat")
-	@app_commands.autocomplete(name=AutoComplete().approved_character)
-	@app_commands.choices(stat=[Choice(name=stat.capitalize(), value=stat) for stat in STATS])
-	async def spend(self, interaction: discord.Interaction, name: str, stat: Choice[str],
+	@app_commands.autocomplete(name=AutoComplete().approved_character, stat=_stat_choices)
+	async def spend(self, interaction: discord.Interaction, name: str, stat: str,
 	                amount: app_commands.Range[int, 1, 100] = 1) :
 		"""
-		Spends points your character earned by levelling up. This needs no staff review.
+		Spends points your character earned by levelling up. This needs no staff review. Pick the character first:
+		the stat list then shows each stat's value now and how high it can go.
 		"""
 		await interaction.response.defer(ephemeral=True)
 		if (character := await self._own_character(interaction, name)) is None :
 			return
 		if character.state != APPROVED :
 			return await interaction.followup.send(f"{character.name} has to be approved before it can spend points.")
-		updated, problem = Special.spend(character, stat.value, amount)
+		updated, problem = Special.spend(character, stat, amount)
 		if updated is None :
-			return await interaction.followup.send(problem)
-		logging.info(f"{interaction.user.name} spent {amount} on {stat.value} of character {character.id}")
+			return await interaction.followup.send(f"{problem}\n\n**{character.name} now**\n"
+			                                       + "\n".join(Special.spend_lines(character)))
+		stat = stat.lower()
+		logging.info(f"{interaction.user.name} spent {amount} on {stat} of character {character.id}")
 		await ForumPost.sync(self.bot, updated)
-		await interaction.followup.send(f"{updated.name}'s {stat.name} is now {getattr(updated, stat.value)}. "
-		                                f"Unspent points left: {updated.unspent_points}.")
+		await interaction.followup.send(f"{updated.name}'s {stat.capitalize()} is now {getattr(updated, stat)}. "
+		                                f"Unspent points left: {updated.unspent_points}.\n\n"
+		                                + "\n".join(Special.spend_lines(updated)))
 
 	# ============================================================
 	@app_commands.command(name="delete", description="Deletes a character for good")
@@ -303,6 +322,30 @@ class Character(commands.GroupCog, name="Character", group_name="character") :
 			                value=f"Global, from {GlobalCharacters.home_name(self.bot, character)} (shown here only)\n"
 			                      f"Level {character.level} · {Card.stats_text(character)}")
 		await interaction.followup.send(embed=embed)
+
+	# ============================================================
+	@app_commands.command(name="roster", description="Lists the server's characters and who plays each one")
+	async def roster(self, interaction: discord.Interaction, member: discord.User = None, left_only: bool = False) :
+		"""
+		Lists every approved, retired and dead character on the server by name, with the member who plays it and its
+		level, so you can find out who writes a character you meet. Characters whose player left the server are
+		marked. Pick a member to see only theirs, or turn on left_only to see only the characters of players who left.
+		"""
+		await interaction.response.defer(ephemeral=True)
+		characters = Roster.characters(interaction.guild_id, member.id if member else None)
+		lines = Roster.lines(characters, lambda uid : interaction.guild.get_member(uid) is not None, left_only)
+		if not characters :
+			return await interaction.followup.send(f"{member.display_name} has no approved characters here." if member
+			                                       else "This server has no approved characters yet.")
+		if not lines :
+			return await interaction.followup.send("Every one of those characters is played by someone still here.")
+		chunks = chunk_text("\n".join(lines), 4000)
+		shown = chunks[:ROSTER_MESSAGES]
+		for index, chunk in enumerate(shown) :
+			title = f"Character roster ({len(lines)})" if index == 0 else None
+			if index == len(shown) - 1 and len(chunks) > len(shown) :
+				chunk += "\n…and more; pick a member to narrow the list."
+			await interaction.followup.send(embed=discord.Embed(title=title, description=chunk), ephemeral=True)
 
 	# ============================================================
 	@app_commands.command(name="profile", description="Shows one of your characters")

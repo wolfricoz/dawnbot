@@ -179,6 +179,30 @@ class Special :
 
 	# ============================================================
 	@staticmethod
+	def maximums(character: Characters) -> dict[str, int] :
+		"""The highest value each stat of the character can reach, with its species and legendary status."""
+		# Imported here: the species rules are built on this module.
+		from classes.characters.SpeciesRules import SpeciesRules
+		from database.transactions.SpeciesTransactions import SpeciesTransactions
+
+		limits = SpeciesRules.limits(SpeciesTransactions().get(character.species_id), Special.rules(character.guild_id),
+		                             legendary=bool(getattr(character, "legendary", False)))
+		return {stat : limits[stat][1] for stat in STATS}
+
+	# ============================================================
+	@staticmethod
+	def spend_lines(character: Characters) -> list[str] :
+		"""Each stat with its value now and its cap, e.g. "Strength 5 / 10", or "Luck 10 / 10 (full)"."""
+		maximums = Special.maximums(character)
+		lines = []
+		for stat in STATS :
+			current = getattr(character, stat)
+			full = " (full)" if current >= maximums[stat] else ""
+			lines.append(f"{stat.capitalize()} {current} / {maximums[stat]}{full}")
+		return lines
+
+	# ============================================================
+	@staticmethod
 	def spend(character: Characters, stat: str, amount: int = 1) -> tuple[Characters | None, str | None] :
 		"""Spends unspent points on a stat.
 
@@ -191,13 +215,7 @@ class Special :
 			return None, "Spend at least 1 point."
 		if amount > character.unspent_points :
 			return None, f"{character.name} has {character.unspent_points} unspent points."
-		# Imported here: the species rules are built on this module.
-		from classes.characters.SpeciesRules import SpeciesRules
-		from database.transactions.SpeciesTransactions import SpeciesTransactions
-
-		rules = Special.rules(character.guild_id)
-		maximum = SpeciesRules.limits(SpeciesTransactions().get(character.species_id), rules,
-		                              legendary=bool(getattr(character, "legendary", False)))[stat][1]
+		maximum = Special.maximums(character)[stat]
 		current = getattr(character, stat)
 		if current + amount > maximum :
 			return None, f"{stat.capitalize()} is {current} and cannot go above {maximum}."

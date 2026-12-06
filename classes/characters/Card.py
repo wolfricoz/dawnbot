@@ -152,6 +152,8 @@ class Card :
 		if avatar_url :
 			first.set_thumbnail(url=avatar_url)
 		first.add_field(name="SPECIAL", value=Card.stats_text(character), inline=False)
+		# A mention in an embed pings no one; it shows the player's name to whoever can see them.
+		first.add_field(name="Player", value=f"<@{character.uid}>")
 		first.add_field(name="Level", value=f"{character.level} ({character.xp} XP)"
 		                                    + (" · Legendary" if legendary else ""))
 		if character.unspent_points :

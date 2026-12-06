@@ -48,7 +48,8 @@ Create and manage your characters. New characters and most changes are reviewed 
 
 **Usage:** `/character spend <name> <stat> <amount>`
 
-> Spends points your character earned by levelling up. This needs no staff review.
+> Spends points your character earned by levelling up. This needs no staff review. Pick the character first:
+> the stat list then shows each stat's value now and how high it can go.
 
 ---
 
@@ -107,6 +108,16 @@ Create and manage your characters. New characters and most changes are reviewed 
 **Usage:** `/character list`
 
 > Lists your characters on this server with their review state, level and stats.
+
+---
+
+### `roster`
+
+**Usage:** `/character roster <member> <left_only>`
+
+> Lists every approved, retired and dead character on the server by name, with the member who plays it and its
+> level, so you can find out who writes a character you meet. Characters whose player left the server are
+> marked. Pick a member to see only theirs, or turn on left_only to see only the characters of players who left.
 
 ---
 
