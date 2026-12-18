@@ -64,7 +64,7 @@ it is.
 | Joining | Join button (pick a character) or the host adds people. Each player takes part with one character per scene. Leave button. The host and staff can remove someone, move them in the order and hand over the host role. |
 | Modes | `order` (default): a fixed rotation; a post by the character whose turn it is passes the turn on. A post out of turn is allowed and moves its poster into the current spot, so the order adapts to how people actually post: with A B C D and B to post, a post by D makes the order A D B C and it is still B's turn (Rico's call). `free`: no turns; the bot only nudges participants who haven't posted since everyone else has. |
 | What counts as a post | A proxied post by the participant's scene character in that channel or thread that meets the roleplay minimum length. |
-| Nudges | After `SCENE_NUDGE_HOURS` (default 24) the player whose turn it is gets a DM with a link (a ping in the channel when DMs are closed). After `SCENE_SKIP_HOURS` (default 72, 0 = never) the turn passes on and the card notes the skip. Pass button to skip yourself. |
+| Nudges | After `SCENE_NUDGE_HOURS` (default 24) the player whose turn it is gets a DM with a link (a ping in the channel when DMs are closed). After `SCENE_SKIP_HOURS` (default 168, one week; 0 = never) the turn passes on and the card notes the skip. Pass button to skip yourself. |
 | Away | `/scene away [until]` pauses nudges and auto-skips for that player in all scenes until the date or `/scene back`. The card shows them as away. |
 | Pausing | The host can pause a scene (no nudges). A fight started from the scene's channel pauses it until the fight ends; the fight is linked on the scene card and in the chronicle. |
 | Ending | `/scene end [summary]` (host or staff) closes it: the card is frozen, the chronicle is built (section 3) and, when `TIMELINE` is set, the timeline entry is posted as `/endscene` does now. `/endscene` stays as a shortcut that ends the open scene, or makes a one-off timeline entry when there isn't one. The in-world date comes from the calendar when there is one. |
@@ -318,7 +318,7 @@ Rico's answers, 15 November 2026. The sections above already follow them.
 | `LANGUAGE_SLOTS` | 1 | 0 to 10 |
 | `LANGUAGE_SCRAMBLE` | `speech` | `speech`, `all` |
 | `SCENE_NUDGE_HOURS` | 24 | 1 to 336 |
-| `SCENE_SKIP_HOURS` | 72 | 0 (never) to 720 |
+| `SCENE_SKIP_HOURS` | 168 | 0 (never) to 720 |
 | `SCENE_IDLE_DAYS` | 14 | 0 (never) to 90 |
 | `CHRONICLE` | none | a forum channel |
 | `CHRONICLE_CHARACTER_POSTS` | off | toggle |

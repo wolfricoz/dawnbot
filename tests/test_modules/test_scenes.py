@@ -53,6 +53,19 @@ class TestTurns(unittest.TestCase) :
 		self.assertTrue(Scenes.skip_due(NOW - timedelta(hours=73), 72, NOW))
 		self.assertFalse(Scenes.skip_due(NOW - timedelta(hours=73), 0, NOW))
 
+	def test_skip_default_is_a_week(self) :
+		from resources.configs.ConfigMapping import ConfigMapping, defaults
+
+		self.assertEqual(defaults[ConfigMapping.SCENE_SKIP_HOURS], 168)
+
+	def test_duration(self) :
+		self.assertEqual(Scenes.duration(168), "1 week")
+		self.assertEqual(Scenes.duration(336), "2 weeks")
+		self.assertEqual(Scenes.duration(72), "3 days")
+		self.assertEqual(Scenes.duration(24), "1 day")
+		self.assertEqual(Scenes.duration(36), "36 hours")
+		self.assertEqual(Scenes.duration(1), "1 hour")
+
 	def test_free_nudges(self) :
 		cast = people("A", "B", "C")
 		cast[0].last_post_at = NOW - timedelta(hours=30)
@@ -187,12 +200,20 @@ class TestSceneRecords(DatabaseTestCase) :
 
 	def test_skips_pass_the_turn(self) :
 		scene, (a, b) = self.make_scene(names=("A", "B"))
-		SceneTransactions().update(scene.id, turn_started_at=NOW - timedelta(hours=80))
+		SceneTransactions().update(scene.id, turn_started_at=NOW - timedelta(hours=170))
 		with mock.patch.object(SceneFlow, "_say", new=mock.AsyncMock()) as said :
 			asyncio.run(SceneFlow._turn_timers(None, SceneTransactions().get(scene.id), NOW))
 		self.assertEqual(SceneTransactions().get(scene.id).turn_index, 1)
 		self.assertEqual(SceneTransactions().participant(scene.id, a.id).skips, 1)
-		said.assert_awaited()
+		self.assertIn("1 week", said.await_args.args[2])
+
+	def test_no_skip_before_a_week(self) :
+		scene, (a, b) = self.make_scene(names=("A", "B"))
+		SceneTransactions().update(scene.id, turn_started_at=NOW - timedelta(hours=80))
+		with mock.patch.object(SceneFlow, "_say", new=mock.AsyncMock()), \
+				mock.patch.object(SceneFlow, "_nudge", new=mock.AsyncMock()) :
+			asyncio.run(SceneFlow._turn_timers(None, SceneTransactions().get(scene.id), NOW))
+		self.assertEqual(SceneTransactions().get(scene.id).turn_index, 0)
 
 	def test_nudge_once(self) :
 		scene, (a, b) = self.make_scene(names=("A", "B"))

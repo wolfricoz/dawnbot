@@ -102,6 +102,16 @@ def skip_due(turn_started_at: datetime | None, hours: int, now: datetime) -> boo
 
 
 # ============================================================
+def duration(hours: int) -> str :
+	"""Hours in the largest whole unit that fits: "1 week", "3 days" or "36 hours"."""
+	for size, unit in ((168, "week"), (24, "day"), (1, "hour")) :
+		if hours % size == 0 :
+			count = hours // size
+			return f"{count} {unit}{'' if count == 1 else 's'}"
+	return f"{hours} hours"
+
+
+# ============================================================
 def free_nudges(participants: list, hours: int, now: datetime, away_uids: set[int] | None = None) -> list :
 	"""In a free scene: the participants every other participant has posted after, whose last post (or joining) is
 	older than hours, and who weren't reminded since."""

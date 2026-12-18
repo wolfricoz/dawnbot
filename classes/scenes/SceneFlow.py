@@ -91,9 +91,12 @@ class SceneFlow :
 		card.add_field(name="Participants", value="\n".join(rows)[:1024] or "Nobody yet: press **Join**.",
 		               inline=False)
 		if turn is not None and scene.state == OPEN and scene.turn_started_at :
-			card.add_field(name="Turn", value=f"<@{turn.uid}>'s turn since "
-			                                  f"<t:{int(Scenes.aware(scene.turn_started_at).timestamp())}:R>",
-			               inline=False)
+			started = Scenes.aware(scene.turn_started_at)
+			value = f"<@{turn.uid}>'s turn since <t:{int(started.timestamp())}:R>"
+			skip_hours = RoleplaySettings.number(scene.guild_id, ConfigMapping.SCENE_SKIP_HOURS)
+			if skip_hours > 0 and len(participants) > 1 and turn.uid not in away :
+				value += f", passed on <t:{int((started + timedelta(hours=skip_hours)).timestamp())}:R>"
+			card.add_field(name="Turn", value=value, inline=False)
 		card.set_footer(text="Host and staff run the scene with /scene. Out-of-turn posts move their poster up.")
 		card.add_field(name="Host", value=f"<@{scene.host_uid}>", inline=True)
 		return card
@@ -324,7 +327,7 @@ class SceneFlow :
 			SceneTransactions().update_participant(turn.id, skips=turn.skips + 1)
 			SceneTransactions().update(scene.id, turn_index=Scenes.next_index(participants, scene.turn_index, away),
 			                           turn_started_at=now)
-			await SceneFlow._say(bot, scene, f"⏭️ <@{turn.uid}>'s turn was skipped after {skip_hours} hours.")
+			await SceneFlow._say(bot, scene, f"⏭️ <@{turn.uid}>'s turn was skipped after {Scenes.duration(skip_hours)}.")
 			return await SceneFlow.refresh(bot, scene.id)
 		nudge_hours = RoleplaySettings.number(scene.guild_id, ConfigMapping.SCENE_NUDGE_HOURS)
 		if Scenes.nudge_due(scene.turn_started_at, turn.last_nudged_at, nudge_hours, now) :
