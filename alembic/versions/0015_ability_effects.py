@@ -16,7 +16,7 @@ Create Date: 2026-11-15 22:00:00.000000
 import json
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import has_column, op
 import sqlalchemy as sa
 
 
@@ -100,9 +100,13 @@ def passive_effects(data: dict) -> list[dict] :
 
 def upgrade() -> None:
     op.add_column('abilities', sa.Column('effects', sa.JSON(), nullable=True))
+    # Only abilities that still have the old columns are converted; the bot builds abilities with effects already.
+    old_columns = ('effect', 'condition', 'area', 'secondary', 'passive')
     connection = op.get_bind()
-    rows = connection.execute(sa.text(
-        "SELECT id, kind, effect, condition, area, secondary, activation, passive FROM abilities")).fetchall()
+    rows = []
+    if all(has_column('abilities', column) for column in old_columns) :
+        rows = connection.execute(sa.text(
+            "SELECT id, kind, effect, condition, area, secondary, activation, passive FROM abilities")).fetchall()
     for row in rows :
         passive = row.passive if isinstance(row.passive, dict) else json.loads(row.passive) if row.passive else {}
         if row.activation == "passive" :

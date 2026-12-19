@@ -13,7 +13,7 @@ Armor sets, weapons and members' XP and currency are not touched.
 """
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import has_column, op
 import sqlalchemy as sa
 
 
@@ -25,8 +25,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # character_info and combat_instance_entities reference characters with ON DELETE CASCADE.
-    op.execute("DELETE FROM characters")
+    # character_info and combat_instance_entities reference characters with ON DELETE CASCADE. Only old-style
+    # characters (with prestige) are deleted: on a database the bot built itself the characters are already new.
+    if has_column('characters', 'prestige') :
+        op.execute("DELETE FROM characters")
 
     op.create_table('sheet_fields',
     sa.Column('id', sa.BigInteger(), autoincrement=True, nullable=False),

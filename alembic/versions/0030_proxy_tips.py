@@ -11,7 +11,7 @@ Create Date: 2026-11-23 12:00:00.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import op
 import sqlalchemy as sa
 
 
@@ -31,7 +31,9 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('uid', 'guild_id', name='uq_proxy_tips_uid_guild')
     )
-    op.execute("INSERT INTO proxy_tips (uid, guild_id) SELECT DISTINCT uid, guild_id FROM proxy_messages")
+    # The bot may have made the table and sent tips already; members it already tipped keep their row.
+    op.execute("INSERT INTO proxy_tips (uid, guild_id) SELECT DISTINCT uid, guild_id FROM proxy_messages "
+               "ON CONFLICT (uid, guild_id) DO NOTHING")
 
 
 def downgrade() -> None:

@@ -9,7 +9,7 @@ Create Date: 2026-11-15 20:00:00.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import op
 import sqlalchemy as sa
 
 

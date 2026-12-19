@@ -1,1 +1,16 @@
-Generic single-database configuration.
+dawnbot's database migrations (single database, Postgres).
+
+The bot runs Base.metadata.create_all() when it starts, so the tables, columns and indexes a migration adds are often
+already there: on a database the bot built itself, and on production when the bot was restarted before
+`alembic upgrade head` ran. A migration therefore never assumes a table is missing; it edits what is there.
+
+  * Import op from database.migration_ops, not from alembic (script.py.mako already does). Its create_table,
+    add_column, create_index and friends skip what exists, and its drops skip what is gone.
+  * Guard data changes (op.execute) so they can run twice: ON CONFLICT DO NOTHING, WHERE NOT EXISTS, or
+    has_table / has_column from database.migration_ops to see whether the change still needs doing.
+  * Never drop a table or column the models still use without checking it is the old one first.
+  * Never rename a pushed revision id. When two branches both add a migration after the same parent, add a merge
+    revision (see 0031_merge_0030_heads); alembic refuses `upgrade head` while there are two heads.
+
+tests/test_modules/test_migrations.py runs the migrations on an empty database, on one the bot built, and on one the
+bot was restarted on halfway, and checks there is a single head.

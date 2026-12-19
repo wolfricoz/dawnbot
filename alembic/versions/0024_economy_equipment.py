@@ -17,7 +17,7 @@ Create Date: 2026-11-16 20:00:00.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import has_column, op
 import sqlalchemy as sa
 
 
@@ -46,6 +46,8 @@ DATA_STATEMENTS = [
 
 
 def upgrade() -> None:
+    # The data only needs moving when gear has no condition yet; gear the bot made with conditions is already right.
+    move_data = not has_column('character_gear', 'condition')
     op.add_column('gear_items', sa.Column('weight', sa.Float(), nullable=True))
     op.add_column('gear_items', sa.Column('slot', sa.String(length=16), nullable=True))
     op.add_column('character_gear', sa.Column('slot', sa.String(length=16), nullable=True))
@@ -53,8 +55,9 @@ def upgrade() -> None:
                                               nullable=False))
     op.add_column('character_gear', sa.Column('ammo_die', sa.String(length=8), nullable=True))
     op.add_column('occupations', sa.Column('repairs', sa.JSON(), nullable=True))
-    for statement in DATA_STATEMENTS:
-        op.execute(statement)
+    if move_data :
+        for statement in DATA_STATEMENTS:
+            op.execute(statement)
 
 
 def downgrade() -> None:

@@ -12,7 +12,7 @@ Create Date: 2026-11-15 20:00:00.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
+from database.migration_ops import has_column, op
 import sqlalchemy as sa
 
 
@@ -26,7 +26,10 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.drop_table('combat_instance_log')
     op.drop_table('combat_instance_entities')
-    op.drop_table('combat_instances')
+    # Only the old combat_instances goes. On a database the bot built itself the table is already the new one (it has
+    # gm_uid), and it holds the fights in progress.
+    if not has_column('combat_instances', 'gm_uid') :
+        op.drop_table('combat_instances')
 
     op.create_table('combat_instances',
     sa.Column('id', sa.BigInteger(), autoincrement=True, nullable=False),
